@@ -7,6 +7,9 @@
 <title>WeeklyProg – ISKCON</title>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
 <style>
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 
@@ -527,12 +530,88 @@
   @keyframes fadeIn { from{opacity:0} to{opacity:1} }
   @keyframes fadeInUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
   @keyframes spin { to{transform:rotate(360deg)} }
+
+  /* ── LOGIN PAGE ─────────────────────────────────────── */
+  #login-page {
+    position: fixed; inset: 0;
+    background: var(--dark);
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 24px;
+  }
+  #login-page.hide { display: none; }
+  .login-box {
+    width: 100%; max-width: 380px;
+    background: rgba(30,22,0,0.9);
+    border: 1px solid var(--border-bright);
+    border-radius: 20px;
+    padding: 36px 28px 32px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+  }
+  .login-logo { text-align: center; margin-bottom: 28px; }
+  .login-logo .om { font-size: 48px; filter: drop-shadow(0 0 16px rgba(212,160,23,0.6)); display: block; margin-bottom: 10px; }
+  .login-logo h2 { font-family: "Cinzel", serif; font-size: 20px; font-weight: 800; color: #fff; }
+  .login-logo p { font-size: 11px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-top: 4px; }
+  .login-field { margin-bottom: 14px; }
+  .login-input {
+    width: 100%; padding: 13px 16px; border-radius: 11px;
+    border: 1px solid var(--border); background: rgba(13,10,0,0.8);
+    color: var(--text); font-size: 15px; font-family: "DM Sans", sans-serif;
+    transition: border-color 0.2s;
+  }
+  .login-input:focus { border-color: var(--border-bright); outline: none; }
+  .login-btn {
+    width: 100%; padding: 14px; border-radius: 12px; border: none;
+    background: linear-gradient(135deg, var(--saffron), var(--gold));
+    color: #0d0a00; font-family: "Cinzel", serif;
+    font-size: 14px; font-weight: 700; letter-spacing: 1px;
+    cursor: pointer; margin-top: 6px; transition: opacity 0.2s;
+  }
+  .login-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .login-error {
+    background: rgba(224,82,82,0.1); border: 1px solid rgba(224,82,82,0.3);
+    border-radius: 9px; padding: 10px 14px; font-size: 13px;
+    color: var(--danger); margin-top: 12px; display: none;
+  }
+  .logout-btn {
+    width: 36px; height: 36px; border-radius: 8px;
+    border: 1px solid var(--border); background: rgba(224,82,82,0.07);
+    color: var(--danger); font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .logout-btn:hover { background: rgba(224,82,82,0.15); }
+
 </style>
-  <!-- Firebase -->
-  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+
 </head>
 <body>
+
+<!-- ══ LOGIN PAGE ════════════════════════════════════════════ -->
+<div id="login-page">
+  <div class="login-box">
+    <div class="login-logo">
+      <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:6px;">
+        <div style="height:1px;width:40px;background:linear-gradient(90deg,transparent,var(--gold));"></div>
+        <span style="font-size:26px;filter:drop-shadow(0 0 10px rgba(212,160,23,0.7));">✦</span>
+        <div style="height:1px;width:40px;background:linear-gradient(90deg,var(--gold),transparent);"></div>
+      </div>
+      <h2 style="font-family:'Cinzel',serif;font-size:22px;font-weight:900;background:linear-gradient(135deg,#FF6B00,#F5C842);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">WeeklyProg</h2>
+      <p style="font-size:10px;color:var(--muted);letter-spacing:3px;text-transform:uppercase;margin-top:4px;">Attendance Tracker</p>
+    </div>
+    <div class="login-field">
+      <input class="login-input" id="login-email" type="email" placeholder="Email address" autocomplete="email"/>
+    </div>
+    <div class="login-field">
+      <input class="login-input" id="login-password" type="password" placeholder="Password" autocomplete="current-password"/>
+    </div>
+    <button class="login-btn" id="login-btn" onclick="doLogin()">Sign In</button>
+    <div class="login-error" id="login-error"></div>
+  </div>
+</div>
 
 <!-- ══ SPLASH PAGE ══════════════════════════════════════════ -->
 <div id="splash">
@@ -663,6 +742,7 @@
       <div class="header-right">
         <div class="count-pill">👥 <span id="member-count">0</span></div>
         <button class="members-icon-btn" onclick="openMembersModal()" title="Manage Devotees">👤</button>
+        <button class="logout-btn" onclick="doLogout()" title="Logout">⏻</button>
       </div>
     </div>
   </div>
@@ -709,10 +789,6 @@
           <span id="present-label" style="font-size:13px;font-weight:700;color:var(--gold);">0 / 0</span>
         </div>
         <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%;background:linear-gradient(90deg,var(--saffron),var(--gold));"></div></div>
-      </div>
-      <div class="quick-btns" id="quick-btns">
-        <button class="quick-btn green" onclick="markAll(true)">✓ All Present</button>
-        <button class="quick-btn red" onclick="markAll(false)">✗ All Absent</button>
       </div>
       <div id="people-list"></div>
       <button class="submit-btn" id="submit-btn" onclick="submitAttendance()">🙏 Submit Attendance</button>
@@ -770,16 +846,77 @@
     }, 700);
   }
 
-  window.onload = async function() {
+  // ── AUTH ──────────────────────────────────────────────────
+  let auth;
+
+  function doLogin() {
+    const email = document.getElementById('login-email').value.trim();
+    const password = document.getElementById('login-password').value;
+    const btn = document.getElementById('login-btn');
+    errEl = document.getElementById('login-error');
+    errEl.style.display = 'none';
+    if(!email || !password) { showLoginError('Please enter email and password.'); return; }
+    if(!auth) { showLoginError('Auth not ready. Please refresh the page.'); return; }
+    btn.disabled = true; btn.textContent = 'Signing in...';
+    auth.signInWithEmailAndPassword(email, password)
+      .then(() => {
+        // onAuthStateChanged will handle the redirect
+      })
+      .catch((err) => {
+        btn.disabled = false;
+        btn.textContent = 'Sign In';
+        if(err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
+          showLoginError('Incorrect email or password.');
+        } else if(err.code === 'auth/invalid-email') {
+          showLoginError('Please enter a valid email address.');
+        } else if(err.code === 'auth/too-many-requests') {
+          showLoginError('Too many attempts. Please try again later.');
+        } else {
+          showLoginError('Error: ' + err.message);
+        }
+      });
+  }
+
+  function doLogout() {
+    if(!confirm('Sign out?')) return;
+    auth.signOut();
+  }
+
+  function showLoginError(msg) {
+    const el = document.getElementById('login-error');
+    el.textContent = msg; el.style.display = 'block';
+  }
+
+  window.onload = function() {
+    ['login-email','login-password'].forEach(id => {
+      document.getElementById(id).addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+    });
     try {
       firebase.initializeApp(firebaseConfig);
       db = firebase.database();
-      await db.ref(".info/connected").once("value");
-      document.getElementById('session-date').value = new Date().toISOString().split('T')[0];
-      loadData();
+      auth = firebase.auth();
+      auth.onAuthStateChanged(user => {
+        if (user) {
+          // Reset splash to fresh state, hide login, show splash
+          const splash = document.getElementById('splash');
+          splash.classList.remove('hide');
+          splash.style.display = 'flex';
+          document.getElementById('app').style.display = 'none';
+          document.getElementById('login-page').classList.add('hide');
+          document.getElementById('session-date').value = new Date().toISOString().split('T')[0];
+          loadData();
+        } else {
+          // Not logged in — show only login page
+          document.getElementById('login-page').classList.remove('hide');
+          document.getElementById('splash').style.display = 'none';
+          document.getElementById('app').style.display = 'none';
+          const btn = document.getElementById('login-btn');
+          btn.disabled = false; btn.textContent = 'Sign In';
+        }
+      });
     } catch(e) {
-      // Fallback to localStorage if Firebase fails
-      console.warn("Firebase failed, using localStorage:", e);
+      console.warn("Firebase failed:", e);
+      document.getElementById('login-page').classList.add('hide');
       document.getElementById('session-date').value = new Date().toISOString().split('T')[0];
       loadDataLocal();
     }
@@ -815,7 +952,6 @@
       ? 'linear-gradient(90deg,#4ade80,#22d3ee)'
       : 'linear-gradient(90deg,var(--saffron),var(--gold))';
 
-    document.getElementById('quick-btns').style.display = submitted ? 'none' : 'flex';
     document.getElementById('submit-btn').style.display = submitted ? 'none' : 'block';
     ['session-name','session-date'].forEach(id => {
       const el = document.getElementById(id);
